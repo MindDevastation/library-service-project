@@ -1,250 +1,95 @@
 # Library Service
 
-Clone repo and install requirements:
-````bash
-  git clone https://github.com/MindDevastation/library-service-project.git
-````
-Change brunch to `develop`
+A collaborative educational backend for library lending. Django REST Framework
+exposes a book catalogue, user accounts and borrowing records; the repository
+also includes optional Telegram, Celery and payment integrations.
 
-Change folder to src:
-````bash
-  cd src
-````
+This is a **team portfolio project**, not a production service or a commercial
+template. Alexey Pastukhov contributed to team coordination and the Telegram
+bot; other components are collaborative work. Consult Git history for individual
+contributions.
 
-Run:
+Original team attribution: Oleksii Pastukhov (Team Lead), Ruslan Yemets,
+Arsenii Aristov, Mykyta Balabanov, Taras Khomenko and Oleksandr Tsyhanok.
 
-````bash
-  pip install -r requrements.txt
-````
+## Architecture
 
-## Add auto code styling
+| Component | Purpose |
+| --- | --- |
+| Django + DRF | REST API, JWT authentication, admin and API schema |
+| PostgreSQL | Original application database |
+| Celery and Redis | Background processing and scheduling |
+| aiogram | Telegram interaction |
+| Stripe / PayPal | Historical experimental payment integrations |
 
-Run:
+## Reproduce the offline test suite
+
+Python 3.11 is the CI target. From the repository root:
 
 ```bash
-  pre-commit install
+python -m venv .venv
+# Linux/macOS
+source .venv/bin/activate
+# Windows PowerShell instead: .venv/Scripts/Activate.ps1
+python -m pip install -r requirements.txt
+python src/manage.py test borrowings tests --settings=library.test_settings --noinput
 ```
 
-It will run `black` every time you make a commit
+The offline settings use ephemeral secrets, SQLite in memory, in-memory email
+and Celery transports and a test runner that refuses zero-test discovery and
+blocks outbound network connections. Actual payment, Telegram, Redis and
+PostgreSQL integrations are not tested by this command. No provider account
+or database credentials are required for the offline test suite.
 
-Also you can 
-- Open `File` → `Settings` → `Tools` → `Black`
-- Check the `Enable Black`
-- Go to `File` → `Settings` → `Editor` → `Editor` → `Code Style` → `Python` and 
-make sure that `Formatter` is set to `Black`
+## Routes in the original application
 
-Now black will format the code when you press `Ctrl + Alt + L`.
+| Path | Purpose |
+| --- | --- |
+| `/api/health/` | HTTP liveness (not database readiness) |
+| `/swagger/` | Interactive API documentation |
+| `/redoc/` | API reference |
+| `/api/users/register/` | Registration |
+| `/api/users/token/` | JWT issuance |
+| `/api/users/me/` | Profile |
+| `/api/books/` | Catalogue |
+| `/api/borrowings/` | Lending records |
+| `/api/payments/` | Experimental payment API |
 
-## Project structure
+Authentication and permissions are enforced where explicitly implemented;
+this list is not a security certification.
 
-<pre>
-library-service-project/
-├── src/
-│   ├── library/       # Main project (settings, routes)
-│   ├── users/         # User management application
-│   ├── books/         # Book management application
-│   ├── borrowings/    # Booking management application
-│   ├── payments/      # Payment application
-│   ├── logs/          # System Logs
-│   ├── templates/     # Email templates (e.g., return reminders)
-│   ├── library_db_data.json  # Initial data (optional)
-│   └── manage.py
-├── requirements.txt   # Dependencies
-├── Dockerfile         # Containerization
-├── docker-compose.yml # Конфигурация Docker
-├── .env               # Environment variables
-├── .gitignore         # Ignored files
-├── README.md          # Documentation
-└── .pre-commit-config.yaml  # Pre-commit hooks
-</pre>
+## Repository map
 
-| Микросервис на диаграмме | 	Соответствие в Django монолите |
-|--------------------------|---------------------------------|
-| 📖 Books Service         | 	books (Django app)             |
-| 📌 Borrowing Service     | 	borrowings (Django app)        |
-| 👥 Customers Service     | 	users (Django app)             |
-| 👀 View Service          | 	DRF Browsable API (auto UI)    |
-| 💰 Payment Service       | 	payments (Django app)          |
-| 📢 Notifications Service | 	Celery + Django Signals        |
+- `src/library/`: application configuration, routing and offline test runner.
+- `src/books/`, `src/borrowings/`, `src/users/`: catalogue, lending and users.
+- `src/payments/`: experimental payment integration.
+- `src/telegram_bot/`: Telegram handlers and services.
+- `src/logging_app/`, `src/tests/`: audit logging and test coverage.
+- `docker/`, `docker-compose.yaml`, `scripts/`: historical container setup.
 
-## Users (Arseniy)
+## Sample data and visual assets
 
-- Email -> unique -> login
-- First name
-- Last name
-- Password
-- Is staff
+The clean source review excludes the historical database fixture and
+unverified image assets. Tests generate isolated synthetic records; no shared
+demo user or administrator account is supplied. To explore a locally configured
+instance, create your own user and catalogue via the API or admin interface.
+The optional bot has text fallbacks for omitted decorative media.
 
-## Borrowing (Taras)
+## Deployment boundaries
 
-- Borrow date
-- Expected Return date
-- Actual Return date
-- Book id -> Books 1-1
-- User id -> Users 1-1
+The original development settings require PostgreSQL configuration and a
+new unique `DJANGO_SECRET_KEY`; see `.env.sample`. Debugging is off by default.
+The existing Compose stack is not a turnkey demo: PostgreSQL is not included,
+and optional integrations require separate configuration. The health endpoint
+only checks liveness. Docker and real providers are outside the offline test
+verification scope.
 
-## Payment (Nick)
+Do **not** enter live Stripe, PayPal, Telegram or SMTP credentials or deploy
+this code publicly before an independent security review. Historical shared
+test credentials and the old signing secret are present in earlier public revisions:
+rotate or revoke them if they were ever used. Removing them in a later revision
+does not erase earlier commits. Payment success verification, authorization,
+concurrent borrowing and dependency maintenance require review.
 
-- Status
-- Type
-- Borrowing id -> Borrowing
-- Session url
-- Session id
-- Money to pay
-
-## Books (Oleksandr)
-
-- Title
-- Pages
-- Authors
-- Cover
-- Inventory
-- Daily fee
-- Quantity
-
-## Telegram bot (Alex)
-
-## Mailing (Ruslan)
-
-
-## Email Setup Guide (Using MailTrap)
-
-This project supports email notifications. For testing purposes, MailTrap is used to simulate email sending.
-
-#### Step 1: Create a MailTrap Account
-
-1. Go to MailTrap and sign up.
-
-2. Create a new inbox and navigate to its SMTP settings.
-
-3. Note down the SMTP credentials (host, port, username, password).
-
-#### Step 2: Configure Django Settings
-
-Update your settings.py file with the following configuration:
-
-```ini
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "smtp.mailtrap.io"  # Use the host from your MailTrap account
-EMAIL_PORT = 2525  # The recommended port
-EMAIL_HOST_USER = "your_mailtrap_username"  # Your MailTrap username
-EMAIL_HOST_PASSWORD = "your_mailtrap_password"  # Your MailTrap password
-EMAIL_USE_TLS = True
-EMAIL_USE_SSL = False
-DEFAULT_FROM_EMAIL = "noreply@example.com"
-```
-
-#### Step 3: Sending a Test Email
-
-You can send a test email using Django’s built-in send_mail function:
-
-```python
-from django.core.mail import send_mail
-
-send_mail(
-    "Test Email",
-    "This is a test email sent via MailTrap.",
-    "noreply@example.com",
-    ["recipient@example.com"],
-    fail_silently=False,
-)
-```
-
-#### Step 4: Verifying the Email
-
-1. Go back to your MailTrap inbox.
-
-2. Check if the test email appears in the list.
-
-Now your project is set up for email notifications using MailTrap! 🎉
-
-**Example:**
-
-![img.png](img.png)
-
-## Setting Up Payments with PayPal and Stripe (Test Mode)
-
-This guide will help you configure test payments using PayPal and Stripe in the project.
-
-### 1. Setting Up PayPal (Sandbox Mode)
-
-To integrate PayPal in test mode, follow these steps:
-
-1. **Create a PayPal Developer Account**  
-   - Go to [PayPal Developer Dashboard](https://developer.paypal.com/) and log in.
-   - Navigate to **"Dashboard" → "My Apps & Credentials"**.
-   - Under **Sandbox**, create a new app and get the **Client ID** and **Secret**.
-
-2. **Configure PayPal in Django**  
-   Add the following environment variables in your `.env` file:
-
-```ini
-   PAYPAL_MODE=sandbox  # Use "live" for production
-   PAYPAL_CLIENT_ID=your_paypal_client_id
-   PAYPAL_SECRET=your_paypal_secret
-```
-
-3. **Install PayPal SDK**
-Ensure the SDK is installed in your environment:
-
-```sh
-   pip install paypalrestsdk
-```
-
-4. **Add PayPal Configuration in Django**
-In your Django settings (settings.py):
-
-```python
-import paypalrestsdk
-
-PAYPAL_MODE = os.getenv("PAYPAL_MODE", "sandbox")
-PAYPAL_CLIENT_ID = os.getenv("PAYPAL_CLIENT_ID")
-PAYPAL_SECRET = os.getenv("PAYPAL_SECRET")
-
-paypalrestsdk.configure({
-    "mode": PAYPAL_MODE,
-    "client_id": PAYPAL_CLIENT_ID,
-    "client_secret": PAYPAL_SECRET
-})
-```
-
-5. **Test PayPal Payments**
-
-- Use sandbox test accounts from the PayPal Developer Dashboard.
-- Initiate a test payment using the API and verify transactions in the Sandbox Transactions section.
-
-### 2. Setting Up Stripe (Test Mode)
-To integrate Stripe for test payments:
-
-1. **Create a Stripe Account**
-
-- Go to Stripe Dashboard and log in.
-- Navigate to "Developers" → "API Keys".
-- Copy the Publishable Key and Secret Key.
-2. **Configure Stripe in Django**
-
-Add these environment variables in your .env file:
-
-```ini
-STRIPE_SECRET_KEY=your_stripe_secret_key
-STRIPE_PUBLIC_KEY=your_stripe_public_key
-```
-
-3. **Install Stripe SDK**
-
-Ensure you have the Stripe package installed:
-
-```sh
-  pip install stripe
-```
-4. **Add Stripe Configuration in Django**
-
-In your Django settings (settings.py):
-```python
-import stripe
-
-STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY")
-STRIPE_PUBLIC_KEY = os.getenv("STRIPE_PUBLIC_KEY")
-
-stripe.api_key = STRIPE_SECRET_KEY
-```
+No explicit repository licence is present at the audited baseline; public
+visibility does not grant permission to redistribute or sell the team code.

@@ -16,18 +16,32 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import path
+from django.http import JsonResponse
+from django.urls import path, include
+from django.views.decorators.http import require_GET
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
 
+
+@require_GET
+def health(request):
+    """Liveness only: no database or external provider access."""
+    return JsonResponse({"status": "ok"})
+
+
 urlpatterns = [
+    path("api/health/", health, name="health"),
     path("admin/", admin.site.urls),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "swagger/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"
     ),
     path("redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    path("api/users/", include("users.urls"), name="api-users"),
+    path("api/books/", include("books.urls", namespace="books")),
+    path("api/payments/", include("payments.urls", namespace="payments")),
+    path("api/borrowings/", include("borrowings.urls", namespace="borrowings")),
 ]
