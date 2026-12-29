@@ -1,0 +1,23 @@
+name: Black Code Formatter Check
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  black-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install black
+        run: python -m pip install black==25.1.0
+
+      - name: Run black check
+        run: black --check .

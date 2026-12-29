@@ -1,0 +1,51 @@
+import os
+import requests
+
+from celery import shared_task
+from django.utils.timezone import now
+
+from borrowings.models import Borrowing
+
+
+@shared_task
+def check_overdue_borrowings():
+    today = now().date()
+
+    borrowings_to_update = Borrowing.objects.filter(
+        expected_return_date__lt=today,
+        actual_return_date__isnull=True,
+        status=Borrowing.Status.PENDING,
+    )
+    borrowings_to_update.update(status=Borrowing.Status.OVERDUE)
+
+    overdue_borrowings = Borrowing.objects.filter(
+        expected_return_date__lte=today,
+        actual_return_date__isnull=True,
+        status=Borrowing.Status.OVERDUE,
+    )
+
+    if not overdue_borrowings.exists():
+        send_telegram_notification("No borrowings overdue today!")
+        return
+
+    for borrowing in overdue_borrowings:
+        message = (
+            f"Overdue Borrowing Alert:\n"
+            f"Book: {borrowing.book.title}\n"
+            f"User: {borrowing.user.email}\n"
+            f"Expected Return Date: {borrowing.expected_return_date}\n"
+            f"Status: {borrowing.status}"
+        )
+        send_telegram_notification(message)
+
+
+def send_telegram_notification(message, telegram_id):
+    """
+    Sends a message to a Telegram chat.
+    """
+    bot_token = os.getenv("BOT_TOKEN")
+
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    payload = {"chat_id": telegram_id, "text": message}
+    response = requests.post(url, data=payload)
+    return response.json()
